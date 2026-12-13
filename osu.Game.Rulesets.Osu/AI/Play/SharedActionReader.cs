@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using osuTK;
 
@@ -25,28 +24,20 @@ namespace osu.Game.Rulesets.Osu.AI.Play
         public List<OsuAction> OsuActions;
     }
 
-    public unsafe class SharedActionReader : IDisposable
+    public class SharedActionReader
     {
-        private MemoryMappedFile mmf;
-        private MemoryMappedViewAccessor accessor;
-
-        private byte* ptr;
+        private TripleBuffer tripleBuffer;
 
         public SharedActionReader(string name = "osu_action")
         {
-            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                throw new PlatformNotSupportedException("This library only supports Windows.");
-
             int size = Marshal.SizeOf<ActionData>();
-            mmf = MemoryMappedFile.CreateOrOpen(name, size);
-            accessor = mmf.CreateViewAccessor();
-            accessor.SafeMemoryMappedViewHandle.AcquirePointer(ref ptr);
 
+            tripleBuffer = new TripleBuffer(name, size);
         }
         public OsuActionData Read()
         {
-            // 將 byte* 轉成 Action* 後取值
-            var actionData = *(ActionData*)ptr;
+            var actionData = tripleBuffer.TryReadLatest(out _, out ReadOnlySpan<byte> span) ?
+                    MemoryMarshal.Read<ActionData>(span) : new ActionData();
 
             var action = new List<OsuAction>();
 
@@ -63,13 +54,6 @@ namespace osu.Game.Rulesets.Osu.AI.Play
                 ),
                 OsuActions = action
             };
-        }
-
-        public void Dispose()
-        {
-            accessor?.Dispose();
-            mmf?.Dispose();
-            GC.SuppressFinalize(this);
         }
     }
 

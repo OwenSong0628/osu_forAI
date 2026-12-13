@@ -47,7 +47,7 @@ namespace osu.Game.Rulesets.Osu.UI
         private ObservationWriter? observationWriter = null;
         private SharedStatusHandler? statusHandler = null!;
 
-        private long frameID = 0;
+        private Bindable<long> frameIDBindable = new Bindable<long>();
         private long objectID = 1;
 
         public event Action<DrawableHitObject>? OnNewAliveObject;
@@ -77,8 +77,9 @@ namespace osu.Game.Rulesets.Osu.UI
         [BackgroundDependencyLoader]
         private void load(ReplayPlayer? replayPlayer)
         {
+            frameIDBindable.Value = 0;
             actionReader = new();
-            rewardTracker = new RewardTracker(ObjectIdDict);
+            rewardTracker = new RewardTracker(ObjectIdDict, frameIDBindable);
             OnNewAliveObject += rewardTracker.CollectObjects;
 
 
@@ -159,12 +160,11 @@ namespace osu.Game.Rulesets.Osu.UI
 
             collectObjects();
 
-            byte state = objectTracker!.Update(frameID);
+            byte state = objectTracker!.Update();
             observationWriter!.Write();
             statusHandler!.Update(state);
 
-            rewardTracker!.Clear();
-            frameID++;
+            frameIDBindable.Value++;
         }
         protected override ReplayInputHandler CreateReplayInputHandler(Replay replay) => new OsuFramedReplayInputHandler(replay);
 
@@ -175,7 +175,7 @@ namespace osu.Game.Rulesets.Osu.UI
         {
             objectTracker = new ObjectTracker(aIPlayfield, playingStateContainer, ObjectIdDict);
             statusHandler = new SharedStatusHandler(new RestartHandler(playingStateContainer));
-            observationWriter = new ObservationWriter(objectTracker, rewardTracker);
+            observationWriter = new ObservationWriter(objectTracker, rewardTracker, frameIDBindable);
             return new OsuAIInputHandler(actionReader!);
         }
 
@@ -196,7 +196,6 @@ namespace osu.Game.Rulesets.Osu.UI
         protected override void Dispose(bool isDisposing)
         {
             observationWriter?.Dispose();
-            actionReader?.Dispose();
             statusHandler?.Dispose();
             Logger.Log("DrawableRuleset Disposed!");
             base.Dispose(isDisposing);

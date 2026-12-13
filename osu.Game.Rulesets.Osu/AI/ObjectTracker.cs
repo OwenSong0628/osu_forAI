@@ -25,16 +25,13 @@ namespace osu.Game.Rulesets.Osu.AI
         public struct FrameObservation
         {
             public byte PlayingState;
-            public long FrameID;
             public double CurrentTime;
-
             public CursorRuntimeData Cursor;
             public SliderRuntimeData Slider;
             public SpinnerRuntimeData Spinner;
             public FrameObservation() // Prevent from uninitialised when being written in memory or file
             {
                 PlayingState = 0;
-                FrameID = 0;
                 CurrentTime = 0;
                 Cursor = new();
                 Slider = new();
@@ -154,8 +151,9 @@ namespace osu.Game.Rulesets.Osu.AI
         private readonly OsuPlayfield.AIPlayfield? playfield;
         private FrameObservation observation;
 
-        public OsuObjectsData[] GetData;
-        public FrameObservation GetObservation => observation;
+        private OsuObjectsData[] dataArray;
+        public ReadOnlySpan<OsuObjectsData> ObjectData => MemoryMarshal.CreateReadOnlySpan(ref dataArray[0], dataArray.Length);
+        public ReadOnlySpan<FrameObservation> GetObservation => MemoryMarshal.CreateReadOnlySpan(ref observation, 1);
         private int count;
         private double previousTime;
         private bool hasPreviousCursor;
@@ -175,16 +173,16 @@ namespace osu.Game.Rulesets.Osu.AI
             // The first frame
             previousCursorX = (playfield.CursorPosition.X - 256f) / 256f;
             previousCursorY = (playfield.CursorPosition.Y - 192f) / 192f;
-            GetData = new OsuObjectsData[10];
+            dataArray = new OsuObjectsData[10];
             previousTime = 0;
             hasPreviousCursor = false;
         }
-        public byte Update(long frameID)
+        public byte Update()
         {
             observation = new(); // Reset the observation
             IEnumerable<DrawableHitObject>? nextObjects = playfield?.HitObjectContainer.Get10AliveObjects();
             trackCursor(); // Objects need the coordinate of the cursor to calculate the relative position
-            getNext10Objects(frameID, nextObjects); // Here a new frame observation is created
+            getNext10Objects(nextObjects); // Here a new frame observation is created
             trackSliderBall();
             trackSpinner();
             return trackGameState();
@@ -216,7 +214,7 @@ namespace osu.Game.Rulesets.Osu.AI
             previousCursorX = observation.Cursor.X;
             previousCursorY = observation.Cursor.Y;
         }
-        private void getNext10Objects(long frameID, IEnumerable<DrawableHitObject>? nextObjects)
+        private void getNext10Objects(IEnumerable<DrawableHitObject>? nextObjects)
         {
             firstSlider = null;
             sliderId = null;
@@ -227,18 +225,17 @@ namespace osu.Game.Rulesets.Osu.AI
             count = 0;
 
             observation.CurrentTime = playfield!.CurrentTime;
-            observation.FrameID = frameID;
 
 
             bool findFirstSlider = false;
             bool findFirstSpinner = false;
 
-            GetData = new OsuObjectsData[10];
+            dataArray = new OsuObjectsData[10];
 
             foreach (DrawableHitObject obj in nextObjects)
             {
                 // All the data is normalised
-                OsuObjectsData data = new();
+                var data = new OsuObjectsData();
 
                 if (!objectIdDict.TryGetValue(obj.HitObject, out long id))
                     throw new InvalidOperationException("All of the existing object should be recorded");
@@ -248,61 +245,68 @@ namespace osu.Game.Rulesets.Osu.AI
 
                 int objTypeInt = objectType[obj.GetType()];
 
-                if (objTypeInt == 1) // HitCircle
+
+                switch (objTypeInt)
                 {
-                    data.IsCircle = 1;
-                    // Make sure that the position is absolute position
-                    Vector2 position = ((OsuHitObject)obj.HitObject).StackedPosition;
-
-                    // Relative Position
-                    data.X = (position.X - 256f) / 256f;
-                    data.Y = (position.Y - 192f) / 192f;
-                    data.DistanceToCursorX = data.X - observation.Cursor.X;
-                    data.DistanceToCursorY = data.Y - observation.Cursor.Y;
-                    data.ScalarDistance = (float)Math.Sqrt(data.DistanceToCursorX * data.DistanceToCursorX + data.DistanceToCursorY * data.DistanceToCursorY);
-
-                    double TimeToHit = obj.HitObject.StartTime - observation.CurrentTime;
-                    data.TimeToHit = TimeToHit / 1000f;
-                }
-                else if (objTypeInt == 4) // Slider
-                {
-                    data.IsSlider = 1;
-                    Vector2 position = ((DrawableSlider)obj).HitObject.StackedPosition;
-
-                    // Relative Position
-                    data.X = (position.X - 256f) / 256f;
-                    data.Y = (position.Y - 192f) / 192f;
-                    data.DistanceToCursorX = data.X - observation.Cursor.X;
-                    data.DistanceToCursorY = data.Y - observation.Cursor.Y;
-                    data.ScalarDistance = (float)Math.Sqrt(data.DistanceToCursorX * data.DistanceToCursorX + data.DistanceToCursorY * data.DistanceToCursorY);
-
-                    double TimeToHit = obj.HitObject.StartTime - observation.CurrentTime;
-                    data.TimeToHit = TimeToHit / 1000f;
-
-                    if (!findFirstSlider)
+                    case 1: // HitCircle
                     {
-                        findFirstSlider = true;
-                        sliderId = data.ObjectId;
-                        // Only when the time to hit of the slider is less than 10ms, the slider ball appears in the frame.
-                        if (TimeToHit <= 10)
-                            firstSlider = (DrawableSlider)obj;
-                    }
-                }
-                else if (objTypeInt == 7) // Spinner
-                {
-                    data.IsSpinner = 1;
-                    // It is no need to calculate the position of a spinner
-                    double TimeToHit = obj.HitObject.StartTime - playfield!.CurrentTime;
-                    data.TimeToHit = TimeToHit / 1000f;
+                        data.IsCircle = 1;
+                        // Make sure that the position is absolute position
+                        Vector2 position = ((OsuHitObject)obj.HitObject).StackedPosition;
 
-                    if (!findFirstSpinner)
+                        // Relative Position
+                        data.X = (position.X - 256f) / 256f;
+                        data.Y = (position.Y - 192f) / 192f;
+                        data.DistanceToCursorX = data.X - observation.Cursor.X;
+                        data.DistanceToCursorY = data.Y - observation.Cursor.Y;
+                        data.ScalarDistance = (float)Math.Sqrt(data.DistanceToCursorX * data.DistanceToCursorX + data.DistanceToCursorY * data.DistanceToCursorY);
+
+                        double TimeToHit = obj.HitObject.StartTime - observation.CurrentTime;
+                        data.TimeToHit = TimeToHit / 1000f;
+                    }
+                    break;
+                    case 4: // Slider
                     {
-                        findFirstSpinner = true;
-                        firstSpinner = (DrawableSpinner)obj;
+                        data.IsSlider = 1;
+                        Vector2 position = ((DrawableSlider)obj).HitObject.StackedPosition;
+
+                        // Relative Position
+                        data.X = (position.X - 256f) / 256f;
+                        data.Y = (position.Y - 192f) / 192f;
+                        data.DistanceToCursorX = data.X - observation.Cursor.X;
+                        data.DistanceToCursorY = data.Y - observation.Cursor.Y;
+                        data.ScalarDistance = (float)Math.Sqrt(data.DistanceToCursorX * data.DistanceToCursorX + data.DistanceToCursorY * data.DistanceToCursorY);
+
+                        double TimeToHit = obj.HitObject.StartTime - observation.CurrentTime;
+                        data.TimeToHit = TimeToHit / 1000f;
+
+                        if (!findFirstSlider)
+                        {
+                            findFirstSlider = true;
+                            sliderId = data.ObjectId;
+                            // Only when the time to hit of the slider is less than 10ms, the slider ball appears in the frame.
+                            if (TimeToHit <= 10)
+                                firstSlider = (DrawableSlider)obj;
+                        }
                     }
+                    break;
+                    case 7: // Spinner
+                    {
+                        data.IsSpinner = 1;
+                        // It is no need to calculate the position of a spinner
+                        double TimeToHit = obj.HitObject.StartTime - playfield!.CurrentTime;
+                        data.TimeToHit = TimeToHit / 1000f;
+
+                        if (!findFirstSpinner)
+                        {
+                            findFirstSpinner = true;
+                            firstSpinner = (DrawableSpinner)obj;
+                        }
+                    }
+                    break;
                 }
 
-                GetData[count] = data;
+                dataArray[count] = data;
 
                 count++;
             }

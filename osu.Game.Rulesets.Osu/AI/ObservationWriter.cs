@@ -2,32 +2,34 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
-using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
+using osu.Framework.Bindables;
 
 namespace osu.Game.Rulesets.Osu.AI
 {
-    public unsafe class ObservationWriter : IDisposable
+    public class ObservationWriter : IDisposable
     {
         private ObjectTracker objectTracker;
         private RewardTracker rewardTracker;
-        private byte* ptr;
-        private byte* shmPtr;
         private int sizeOfObservation = Marshal.SizeOf<ObjectTracker.FrameObservation>();
         private int sizeofOsuObjectData = Marshal.SizeOf<ObjectTracker.OsuObjectsData>();
         private int sizeOfReward = Marshal.SizeOf<RewardTracker.RewardEvent>();
+        private Bindable<long> frameIDBindable;
         private int totalSize;
         private int bufferSizeOfSharedObservation;
         private int bufferSizeOfObjectData;
         private int bufferSizeOfReward;
+        private int objectDataOffset => bufferSizeOfSharedObservation;
+        private int rewardDataOffset => bufferSizeOfSharedObservation + bufferSizeOfObjectData;
+        private byte[] payload;
 
-        private MemoryMappedFile mmf;
-        private MemoryMappedViewAccessor accessor;
+        private TripleBuffer tripleBuffer;
 
-        public ObservationWriter(ObjectTracker objectTracker, RewardTracker rewardTracker, string name = "osu_obs")
+        public ObservationWriter(ObjectTracker objectTracker, RewardTracker rewardTracker, Bindable<long> frameIDBindable, string name = "osu_obs")
         {
             this.objectTracker = objectTracker;
             this.rewardTracker = rewardTracker;
+            this.frameIDBindable = frameIDBindable;
 
             bufferSizeOfSharedObservation = sizeOfObservation;
             bufferSizeOfObjectData = sizeofOsuObjectData * 10;
@@ -38,52 +40,35 @@ namespace osu.Game.Rulesets.Osu.AI
                 + bufferSizeOfReward
                 + bufferSizeOfSharedObservation;
 
-            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                throw new PlatformNotSupportedException();
 
-            // Declare a memory space to write
-            mmf = MemoryMappedFile.CreateOrOpen(name, totalSize * 2);
-            accessor = mmf.CreateViewAccessor();
+            payload = new byte[totalSize];
 
-            accessor.SafeMemoryMappedViewHandle.AcquirePointer(ref shmPtr);
+            tripleBuffer = new TripleBuffer(name, totalSize);
         }
-        private void setPointer()
+        private byte[] structToBytes<T>(ref T str) where T : unmanaged
         {
-            ptr = shmPtr;
+            ReadOnlySpan<byte> span = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref str, 1));
+            return span.ToArray();
         }
 
         public void Write()
         {
-            setPointer();
+            MemoryMarshal.AsBytes(objectTracker.GetObservation).CopyTo(payload);
 
-            *(ObjectTracker.FrameObservation*)ptr = objectTracker.GetObservation;
-            ptr += sizeOfObservation;
+            MemoryMarshal.AsBytes(objectTracker.ObjectData).CopyTo(payload.AsSpan()[objectDataOffset..]);
 
-            for (int i = 0; i < 10; i++)
-            {
-                *(ObjectTracker.OsuObjectsData*)ptr = objectTracker.GetData[i];
-                ptr += sizeofOsuObjectData;
-            }
+            MemoryMarshal.AsBytes(rewardTracker.Rewards.AsSpan()).CopyTo(payload.AsSpan()[rewardDataOffset..]);
 
-            for (int i = 0; i < 10; i++)
-            {
-                *(RewardTracker.RewardEvent*)ptr = rewardTracker.GetRewards[i];
-                ptr += sizeOfReward;
-            }
-
+            tripleBuffer.TryPublish(ref payload, frameIDBindable.Value);
         }
 
 
         public void Dispose()
         {
             // Send a end frame0
-            setPointer();
             ObjectTracker.FrameObservation doneFrame = new();
-            *(ObjectTracker.FrameObservation*)ptr = doneFrame;
-
-            accessor?.Dispose();
-            mmf?.Dispose();
-            GC.SuppressFinalize(this);
+            Array.Copy(structToBytes(ref doneFrame), payload, sizeOfObservation);
+            tripleBuffer.TryPublish(ref payload, 0L);
         }
     }
 }

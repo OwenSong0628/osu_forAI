@@ -39,15 +39,15 @@ namespace osu.Game.Rulesets.Osu.AI.Learn
         }
 
         public void WriteData(long frameID)
-        {
+        {/*
             var frameObservation =
                 objectTracker.GetObservation;
 
             var objectData =
-                objectTracker.GetData;
+                objectTracker.dataArray;
 
             var rewardEvents =
-                rewardTracker.GetRewards;
+                rewardTracker.Rewards;
 
             WriteStructIntoByte(ref frameObservation);
 
@@ -64,6 +64,7 @@ namespace osu.Game.Rulesets.Osu.AI.Learn
             writer.Write(osuReplayRecorder.GetHitButton);
 
             writer.Write(Encoding.ASCII.GetBytes("End of a frame."));
+            */
         }
         public void Dispose()
         {
