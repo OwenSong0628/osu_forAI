@@ -29,16 +29,17 @@ namespace osu.Game.Rulesets.Osu.AI.Play
 
         protected void CollectAIInputs(List<IInput> inputs)
         {
-            var actions = memory.Read();
+            if (!memory.TryRead(out var action)) return;
+
 
             inputs.Add(new MousePositionAbsoluteInput
             {
-                Position = GamefieldToScreenSpace(actions.CursorPosition)
+                Position = GamefieldToScreenSpace(action.CursorPosition)
             });
 
             inputs.Add(new ReplayState<OsuAction>
             {
-                PressedActions = actions.OsuActions,
+                PressedActions = action.OsuActions,
             });
         }
     }

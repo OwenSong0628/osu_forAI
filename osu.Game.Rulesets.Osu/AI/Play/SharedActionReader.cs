@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using osu.Framework.Logging;
 using osuTK;
 
 namespace osu.Game.Rulesets.Osu.AI.Play
@@ -16,7 +17,6 @@ namespace osu.Game.Rulesets.Osu.AI.Play
 
         public byte K1;
         public byte K2;
-        public byte RestartRequest;
     }
     public struct OsuActionData
     {
@@ -34,10 +34,17 @@ namespace osu.Game.Rulesets.Osu.AI.Play
 
             tripleBuffer = new TripleBuffer(name, size);
         }
-        public OsuActionData Read()
+        public bool TryRead(out OsuActionData osuActionData)
         {
-            var actionData = tripleBuffer.TryReadLatest(out _, out ReadOnlySpan<byte> span) ?
-                    MemoryMarshal.Read<ActionData>(span) : new ActionData();
+            bool success = tripleBuffer.TryReadLatest(out long frameID, out var span);
+
+            var actionData = success ? MemoryMarshal.Read<ActionData>(span) : new ActionData();
+
+            Logger.Log(
+                $"Frame={frameID} " +
+                $"X={actionData.CursorX}, Y={actionData.CursorY}, " +
+                $"K1={actionData.K1}, K2={actionData.K2}"
+            );
 
             var action = new List<OsuAction>();
 
@@ -46,7 +53,7 @@ namespace osu.Game.Rulesets.Osu.AI.Play
             if (actionData.K2 != 0)
                 action.Add(OsuAction.RightButton);
 
-            return new OsuActionData
+            osuActionData = new OsuActionData
             {
                 CursorPosition = new Vector2(
                     Math.Clamp(actionData.CursorX * 256 + 256, 0, 512),
@@ -54,6 +61,7 @@ namespace osu.Game.Rulesets.Osu.AI.Play
                 ),
                 OsuActions = action
             };
+            return success;
         }
     }
 

@@ -26,7 +26,7 @@ using WebCommonStrings = osu.Game.Resources.Localisation.Web.CommonStrings;
 
 namespace osu.Game.Screens.Select
 {
-    public partial class SoloSongSelect : SongSelect, IDisposable
+    public partial class SoloSongSelect : SongSelect
     {
         protected override UserActivity InitialActivity => new UserActivity.ChoosingBeatmap();
 

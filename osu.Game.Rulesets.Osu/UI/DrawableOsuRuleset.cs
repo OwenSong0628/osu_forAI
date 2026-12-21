@@ -137,6 +137,10 @@ namespace osu.Game.Rulesets.Osu.UI
                             }
                         }
                     }
+                    else if (obj is DrawableHitCircle)
+                    {
+                        OnNewAliveObject?.Invoke(obj);
+                    }
                     else if (obj is DrawableSpinner spinner)
                     {
                         foreach (var nested in spinner.NestedHitObjects)
@@ -147,7 +151,6 @@ namespace osu.Game.Rulesets.Osu.UI
                             }
                         }
                     }
-                    OnNewAliveObject?.Invoke(obj);
 
                     objectID++;
                 }
