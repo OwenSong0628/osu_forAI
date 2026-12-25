@@ -30,29 +30,29 @@ namespace osu.Game.Rulesets.Osu.AI.Play
         {
             base.CollectPendingInputs(inputs);
             CollectAIInputs(inputs);
-            Logger.Log("Test");
         }
-
-        private bool put = false;
 
         protected void CollectAIInputs(List<IInput> inputs)
         {
-            if (!memory.TryRead(out var action)) return;
+            if (!memory.TryRead(out long frameID, out var action))
+            {
+                Logger.Log("No more frame to read.");
+                return;
+            }
+
+            Logger.Log($"FrameID: {frameID}, Action: ({(action.CursorPosition.X - 256) / 256:F3}, {(action.CursorPosition.Y - 192) / 192:F3})");
 
             inputCollectID.Value++;
 
             inputs.Add(new MousePositionAbsoluteInput
             {
-                Position = GamefieldToScreenSpace(new osuTK.Vector2(random.NextSingle() * 512, random.NextSingle() * 384))
+                Position = GamefieldToScreenSpace(action.CursorPosition)
             });
 
-            if (put)
-                inputs.Add(new ReplayState<OsuAction>
-                {
-                    PressedActions = [OsuAction.LeftButton]
-                });
-
-            put = !put;
+            inputs.Add(new ReplayState<OsuAction>
+            {
+                PressedActions = action.OsuActions
+            });
         }
     }
 }

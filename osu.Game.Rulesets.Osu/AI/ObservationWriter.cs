@@ -4,6 +4,7 @@
 using System;
 using System.Runtime.InteropServices;
 using osu.Framework.Bindables;
+using osu.Framework.Logging;
 
 namespace osu.Game.Rulesets.Osu.AI
 {
@@ -25,7 +26,9 @@ namespace osu.Game.Rulesets.Osu.AI
 
         private TripleBuffer tripleBuffer;
 
-        public ObservationWriter(ObjectTracker objectTracker, RewardTracker rewardTracker, Bindable<long> frameIDBindable, string name = "osu_obs")
+        private Bindable<int> episodeID = new();
+
+        public ObservationWriter(ObjectTracker objectTracker, RewardTracker rewardTracker, Bindable<long> frameIDBindable, Bindable<int> episodeID, string name = "osu_obs")
         {
             this.objectTracker = objectTracker;
             this.rewardTracker = rewardTracker;
@@ -44,6 +47,7 @@ namespace osu.Game.Rulesets.Osu.AI
             payload = new byte[totalSize];
 
             tripleBuffer = new TripleBuffer(name, totalSize);
+            episodeID.BindTo(this.episodeID);
         }
         private byte[] structToBytes<T>(ref T str) where T : unmanaged
         {
@@ -51,7 +55,7 @@ namespace osu.Game.Rulesets.Osu.AI
             return span.ToArray();
         }
 
-        public void Write()
+        public void Write(byte state)
         {
             MemoryMarshal.AsBytes(objectTracker.GetObservation).CopyTo(payload);
 
@@ -59,7 +63,10 @@ namespace osu.Game.Rulesets.Osu.AI
 
             MemoryMarshal.AsBytes(rewardTracker.Rewards.AsSpan()).CopyTo(payload.AsSpan()[rewardDataOffset..]);
 
-            tripleBuffer.TryPublish(ref payload, frameIDBindable.Value);
+            if (!tripleBuffer.TryPublish(ref payload, frameIDBindable.Value) && state == 2)
+            {
+                Logger.Log($"Fails to Publish Frame: {frameIDBindable.Value}, is alive: {state == 2}");
+            }
         }
 
 
@@ -69,6 +76,7 @@ namespace osu.Game.Rulesets.Osu.AI
             ObjectTracker.FrameObservation doneFrame = new();
             Array.Copy(structToBytes(ref doneFrame), payload, sizeOfObservation);
             tripleBuffer.TryPublish(ref payload, 0L);
+            GC.SuppressFinalize(this);
         }
     }
 }

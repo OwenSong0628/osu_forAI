@@ -6,6 +6,7 @@ using System.Threading;
 using System.Runtime.InteropServices;
 using System.IO.MemoryMappedFiles;
 using osu.Framework.Logging;
+using osu.Framework.Bindables;
 
 namespace osu.Game.Rulesets.Osu.AI
 {
@@ -16,14 +17,17 @@ namespace osu.Game.Rulesets.Osu.AI
         private byte* shmPtr;
         private byte* nullSpacePtr;
         private int size = Marshal.SizeOf<RestartHandler.CurrentState>();
+        private Bindable<int> episodeID = new();
         private MemoryMappedFile mmf;
         private MemoryMappedViewAccessor accessor;
         private RestartHandler.CurrentState currentState => collectDataFromMemory();
-        public SharedStatusHandler(RestartHandler restartHandler, string name = "osu_status")
+        public SharedStatusHandler(RestartHandler restartHandler, Bindable<int> episodeID, string name = "osu_status")
         {
             this.restartHandler = restartHandler;
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 throw new PlatformNotSupportedException();
+
+            episodeID.BindTo(this.episodeID);
 
             // Declare a memory space to write
             mmf = MemoryMappedFile.CreateOrOpen(name, size);
@@ -109,6 +113,8 @@ namespace osu.Game.Rulesets.Osu.AI
                 Logger.Log("Restarting");
                 Thread.Sleep(1000);
             }
+
+            episodeID.Value = restartHandler.State.EpisodeID;
         }
         private void setPointer()
         {

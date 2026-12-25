@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using osu.Framework.Logging;
 using osuTK;
 
 namespace osu.Game.Rulesets.Osu.AI.Play
@@ -34,9 +33,11 @@ namespace osu.Game.Rulesets.Osu.AI.Play
 
             tripleBuffer = new TripleBuffer(name, size);
         }
-        public bool TryRead(out OsuActionData osuActionData)
+        public bool TryRead(out long frameID, out OsuActionData osuActionData)
         {
-            bool success = tripleBuffer.TryReadLatest(out long frameID, out var span);
+            bool success = tripleBuffer.TryReadLatest(out long FrameID, out var span);
+
+            frameID = FrameID;
 
             var actionData = success ? MemoryMarshal.Read<ActionData>(span) : new ActionData();
 

@@ -49,6 +49,7 @@ namespace osu.Game.Rulesets.Osu.UI
 
         private Bindable<long> frameIDBindable = new();
         private Bindable<long> inputCollectID = new(1);
+        private Bindable<int> episodeID = new();
         private long objectID = 1;
 
         public event Action<DrawableHitObject>? OnNewAliveObject;
@@ -165,7 +166,7 @@ namespace osu.Game.Rulesets.Osu.UI
             collectObjects();
 
             byte state = objectTracker!.Update(out _);
-            observationWriter!.Write();
+            observationWriter!.Write(state);
             statusHandler!.Update(state);
 
 
@@ -181,8 +182,8 @@ namespace osu.Game.Rulesets.Osu.UI
         protected override AIInputHandler CreateAIInputHandler(PlayingStateContainer playingStateContainer)
         {
             objectTracker = new ObjectTracker(aIPlayfield, playingStateContainer, ObjectIdDict);
-            statusHandler = new SharedStatusHandler(new RestartHandler(playingStateContainer));
-            observationWriter = new ObservationWriter(objectTracker, rewardTracker, frameIDBindable);
+            statusHandler = new SharedStatusHandler(new RestartHandler(playingStateContainer), episodeID);
+            observationWriter = new ObservationWriter(objectTracker, rewardTracker, frameIDBindable, episodeID);
             return new OsuAIInputHandler(actionReader!, inputCollectID);
         }
 

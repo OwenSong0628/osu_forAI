@@ -18,7 +18,6 @@ using osuTK;
 using System.Collections.Generic;
 using osu.Framework.Input.States;
 using osu.Framework.Bindables;
-using osu.Framework.Logging;
 
 
 namespace osu.Game.Rulesets.Osu

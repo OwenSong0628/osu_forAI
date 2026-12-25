@@ -99,6 +99,13 @@ namespace osu.Game.Rulesets.Osu.UI
 
             public double CurrentTime;
             public Vector2 CursorPosition;
+            public OsuInputManager InputManager = null!;
+
+            protected override void LoadComplete()
+            {
+                base.LoadComplete();
+                InputManager = (OsuInputManager)GetContainingInputManager();
+            }
 
             protected override void Update()
             {
@@ -106,7 +113,7 @@ namespace osu.Game.Rulesets.Osu.UI
 
                 CurrentTime = Clock.CurrentTime;
 
-                CursorPosition = ToLocalSpace(GetContainingInputManager().CurrentState.Mouse.Position);
+                CursorPosition = ToLocalSpace(InputManager.CurrentState.Mouse.Position);
             }
         }
 
