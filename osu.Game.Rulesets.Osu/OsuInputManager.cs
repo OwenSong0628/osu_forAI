@@ -17,6 +17,9 @@ using osu.Game.Rulesets.UI;
 using osuTK;
 using System.Collections.Generic;
 using osu.Framework.Input.States;
+using osu.Framework.Bindables;
+using osu.Framework.Logging;
+
 
 namespace osu.Game.Rulesets.Osu
 {
@@ -53,9 +56,12 @@ namespace osu.Game.Rulesets.Osu
             // this can be expanded to a more complex implementation, but I'd still want to keep it as simple as we can.
             NonPositionalInputQueue.OfType<DrawableHitCircle.HitReceptor>().Any(c => c.CanBeHit() && c.ReceivePositionalInputAt(screenSpacePosition));
 
-        public OsuInputManager(RulesetInfo ruleset)
+        //private Bindable<long> frameID = new();
+
+        public OsuInputManager(RulesetInfo ruleset, Bindable<long> bindable)
             : base(ruleset, 0, SimultaneousBindingMode.Unique)
         {
+            //frameID = bindable.GetBoundCopy();
         }
 
         [BackgroundDependencyLoader]
@@ -63,6 +69,8 @@ namespace osu.Game.Rulesets.Osu
         {
             Add(new OsuTouchInputMapper(this) { RelativeSizeAxes = Axes.Both });
         }
+
+
 
         protected override bool Handle(UIEvent e)
         {

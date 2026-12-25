@@ -47,7 +47,8 @@ namespace osu.Game.Rulesets.Osu.UI
         private ObservationWriter? observationWriter = null;
         private SharedStatusHandler? statusHandler = null!;
 
-        private Bindable<long> frameIDBindable = new Bindable<long>();
+        private Bindable<long> frameIDBindable = new();
+        private Bindable<long> inputCollectID = new(1);
         private long objectID = 1;
 
         public event Action<DrawableHitObject>? OnNewAliveObject;
@@ -109,7 +110,8 @@ namespace osu.Game.Rulesets.Osu.UI
             return aIPlayfield;
         }
 
-        protected override PassThroughInputManager CreateInputManager() => new OsuInputManager(Ruleset.RulesetInfo);
+        protected override PassThroughInputManager CreateInputManager() => new OsuInputManager(Ruleset.RulesetInfo, frameIDBindable);
+
 
         public override PlayfieldAdjustmentContainer CreatePlayfieldAdjustmentContainer() => new OsuPlayfieldAdjustmentContainer { AlignWithStoryboard = true };
 
@@ -157,18 +159,20 @@ namespace osu.Game.Rulesets.Osu.UI
             }
         }
 
-        protected override void Update()
+        protected override void UpdateAfterChildren()
         {
-            base.Update();
-
+            base.UpdateAfterChildren();
             collectObjects();
 
-            byte state = objectTracker!.Update();
+            byte state = objectTracker!.Update(out _);
             observationWriter!.Write();
             statusHandler!.Update(state);
 
+
             frameIDBindable.Value++;
+
         }
+
         protected override ReplayInputHandler CreateReplayInputHandler(Replay replay) => new OsuFramedReplayInputHandler(replay);
 
 
@@ -179,7 +183,7 @@ namespace osu.Game.Rulesets.Osu.UI
             objectTracker = new ObjectTracker(aIPlayfield, playingStateContainer, ObjectIdDict);
             statusHandler = new SharedStatusHandler(new RestartHandler(playingStateContainer));
             observationWriter = new ObservationWriter(objectTracker, rewardTracker, frameIDBindable);
-            return new OsuAIInputHandler(actionReader!);
+            return new OsuAIInputHandler(actionReader!, inputCollectID);
         }
 
         protected override ReplayRecorder CreateReplayRecorder(Score score) => new OsuReplayRecorder(score);

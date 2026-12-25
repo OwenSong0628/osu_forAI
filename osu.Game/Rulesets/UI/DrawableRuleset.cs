@@ -596,7 +596,6 @@ namespace osu.Game.Rulesets.UI
         /// <summary>
         /// Sets a AI input to be used, overriding local input.
         /// </summary>
-
         public abstract void SetAIHandler(PlayingStateContainer playingStateContainer);
 
         /// <summary>

@@ -40,12 +40,6 @@ namespace osu.Game.Rulesets.Osu.AI.Play
 
             var actionData = success ? MemoryMarshal.Read<ActionData>(span) : new ActionData();
 
-            Logger.Log(
-                $"Frame={frameID} " +
-                $"X={actionData.CursorX}, Y={actionData.CursorY}, " +
-                $"K1={actionData.K1}, K2={actionData.K2}"
-            );
-
             var action = new List<OsuAction>();
 
             if (actionData.K1 != 0)
@@ -56,8 +50,8 @@ namespace osu.Game.Rulesets.Osu.AI.Play
             osuActionData = new OsuActionData
             {
                 CursorPosition = new Vector2(
-                    Math.Clamp(actionData.CursorX * 256 + 256, 0, 512),
-                    Math.Clamp(actionData.CursorY * 192 + 192, 0, 384)
+                    Math.Clamp(actionData.CursorX * 256 + 256, 0f, 512f),
+                    Math.Clamp(actionData.CursorY * 192 + 192, 0f, 384f)
                 ),
                 OsuActions = action
             };

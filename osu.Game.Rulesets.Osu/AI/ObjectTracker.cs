@@ -177,7 +177,7 @@ namespace osu.Game.Rulesets.Osu.AI
             previousTime = 0;
             hasPreviousCursor = false;
         }
-        public byte Update()
+        public byte Update(out Vector2 cursor)
         {
             observation = new(); // Reset the observation
             IEnumerable<DrawableHitObject>? nextObjects = playfield?.HitObjectContainer.Get10AliveObjects();
@@ -185,6 +185,8 @@ namespace osu.Game.Rulesets.Osu.AI
             getNext10Objects(nextObjects); // Here a new frame observation is created
             trackSliderBall();
             trackSpinner();
+            cursor = new Vector2
+            { X = observation.Cursor.X, Y = observation.Cursor.Y };
             return trackGameState();
         }
         private void trackCursor()
